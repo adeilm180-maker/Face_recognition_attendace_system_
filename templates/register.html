@@ -1,0 +1,205 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="row justify-content-center mt-4 mb-5 animate-fade-up">
+    <div class="col-lg-8">
+        <div class="glass-card p-4 p-md-5">
+            <h3 class="fw-bold text-center mb-4 text-dark"><i class="bi bi-person-lines-fill text-primary me-2"></i> Student Enrollment</h3>
+            <div id="alertBox"></div>
+            
+            <div class="row g-4 mb-4">
+                <div class="col-md-6">
+                    <label class="form-label text-muted fw-bold small text-uppercase">Full Name</label>
+                    <input type="text" id="name" class="form-control form-control-lg" placeholder="E.g. John Doe">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label text-muted fw-bold small text-uppercase">Roll Number</label>
+                    <input type="text" id="roll" class="form-control form-control-lg" placeholder="E.g. 10101">
+                </div>
+                <div class="col-12">
+                    <label class="form-label text-muted fw-bold small text-uppercase">Department</label>
+                    <select id="dept" class="form-select form-select-lg">
+                        <option value="Computer Science">Computer Science</option>
+                        <option value="Information Technology">Information Technology</option>
+                        <option value="Electronics">Electronics</option>
+                        <option value="Mechanical">Mechanical</option>
+                        <option value="Civil">Civil</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="text-center mb-4 p-4 bg-white bg-opacity-50 rounded-4 border border-white shadow-sm">
+                <h5 class="mb-4 fw-bold text-dark"><i class="bi bi-camera-fill text-primary me-2"></i> Biometric Capture</h5>
+                <div class="position-relative d-inline-block w-100 rounded-4 overflow-hidden shadow-sm border mb-4">
+                    <video id="video" width="100%" height="300" autoplay style="object-fit:cover; display: block; background: #000;"></video>
+                </div>
+                <div class="d-flex justify-content-center">
+                    <button id="snapBtn" class="btn btn-primary px-4 py-2 rounded-pill fw-bold shadow-sm d-flex align-items-center gap-2"><i class="bi bi-camera btn-icon"></i> Start Auto-Capture</button>
+                </div>
+                <div id="captureProgress" class="mt-3 text-primary fw-bold" style="display: none;">Capturing 0/5 frames...</div>
+                
+                <canvas id="canvas" style="display:none;"></canvas>
+                <div class="mt-4" id="previewsContainer" style="display:none; gap: 10px; justify-content: center; flex-wrap: wrap;">
+                </div>
+            </div>
+
+            <button id="submitBtn" class="btn btn-gradient btn-lg w-100 py-3 fw-bold fs-5 shadow" disabled>Complete Registration</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const previewContainer = document.getElementById('previewsContainer');
+    const snapBtn = document.getElementById('snapBtn');
+    const submitBtn = document.getElementById('submitBtn');
+    const captureProgress = document.getElementById('captureProgress');
+    let capturedImages = [];
+    const TOTAL_FRAMES = 5;
+
+    const alertBox = document.getElementById('alertBox');
+
+    // Check for HTTPS requirement
+    if (!window.isSecureContext) {
+        alertBox.innerHTML = `<div class="alert alert-danger bg-danger bg-opacity-10 border-danger border-opacity-25 rounded-3 fw-bold"><i class="bi bi-exclamation-triangle me-2"></i>Camera requires a secure connection (HTTPS or localhost). Please access via <strong>http://localhost:8000</strong> or <strong>http://127.0.0.1:8000</strong>.</div>`;
+    }
+
+    function initCamera() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            alertBox.innerHTML = `<div class="alert alert-danger bg-danger bg-opacity-10 border-danger border-opacity-25 rounded-3 fw-bold"><i class="bi bi-exclamation-triangle me-2"></i>Your browser does not support camera access. Please use Chrome or Firefox.</div>`;
+            return;
+        }
+
+        navigator.mediaDevices.getUserMedia({ 
+            video: { 
+                facingMode: 'user',
+                width: { ideal: 640 },
+                height: { ideal: 480 }
+            } 
+        })
+        .then(stream => { 
+            video.srcObject = stream;
+            alertBox.innerHTML = '';
+        })
+        .catch(err => {
+            console.error('Camera error:', err);
+            let msg = 'Camera access failed. ';
+            if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+                msg += 'You denied camera permission. Click the camera icon in the address bar to allow access, then refresh.';
+            } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
+                msg += 'No camera found on your device.';
+            } else if (err.name === 'NotReadableError' || err.name === 'TrackStartError') {
+                msg += 'Camera is in use by another app. Close other apps using the camera and try again.';
+            } else if (err.name === 'OverconstrainedError') {
+                // Retry with basic constraints
+                navigator.mediaDevices.getUserMedia({ video: true })
+                    .then(stream => { 
+                        video.srcObject = stream; 
+                        alertBox.innerHTML = '';
+                    })
+                    .catch(e => {
+                        alertBox.innerHTML = `<div class="alert alert-danger bg-danger bg-opacity-10 border-danger border-opacity-25 rounded-3 fw-bold"><i class="bi bi-exclamation-triangle me-2"></i>Camera failed: ${e.message}</div>`;
+                    });
+                return;
+            } else {
+                msg += err.message;
+            }
+            alertBox.innerHTML = `<div class="alert alert-danger bg-danger bg-opacity-10 border-danger border-opacity-25 rounded-3 fw-bold"><i class="bi bi-exclamation-triangle me-2"></i>${msg} <br><button class="btn btn-sm btn-outline-danger mt-2" onclick="initCamera()"><i class="bi bi-arrow-clockwise me-1"></i>Retry Camera</button></div>`;
+        });
+    }
+
+    initCamera();
+
+    snapBtn.addEventListener('click', () => {
+        capturedImages = [];
+        previewContainer.innerHTML = '';
+        previewContainer.style.display = 'flex';
+        captureProgress.style.display = 'block';
+        captureProgress.className = "mt-3 text-primary fw-bold";
+        snapBtn.disabled = true;
+        submitBtn.disabled = true;
+        
+        let frameCount = 0;
+        
+        // Auto capture function
+        const captureFrame = () => {
+            if (frameCount < TOTAL_FRAMES) {
+                // Ensure video is ready
+                if (video.videoWidth === 0) {
+                    setTimeout(captureFrame, 100);
+                    return;
+                }
+                
+                canvas.width = video.videoWidth;
+                canvas.height = video.videoHeight;
+                canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+                
+                const imgData = canvas.toDataURL('image/jpeg');
+                capturedImages.push(imgData);
+                
+                // Add preview
+                const img = document.createElement('img');
+                img.src = imgData;
+                img.className = "rounded-circle shadow-sm border border-2 border-white";
+                img.width = 60;
+                img.height = 60;
+                img.style.objectFit = "cover";
+                previewContainer.appendChild(img);
+                
+                frameCount++;
+                captureProgress.innerText = `Capturing ${frameCount}/${TOTAL_FRAMES} frames...`;
+                
+                // Slight delay before next capture to get some variation
+                setTimeout(captureFrame, 400); 
+            } else {
+                captureProgress.innerText = "Capture complete!";
+                captureProgress.className = "mt-3 text-success fw-bold";
+                snapBtn.disabled = false;
+                snapBtn.innerHTML = '<i class="bi bi-arrow-repeat btn-icon"></i> Retake';
+                submitBtn.disabled = false;
+            }
+        };
+        
+        // Start capture loop
+        captureFrame();
+    });
+
+    submitBtn.addEventListener('click', () => {
+        const name = document.getElementById('name').value;
+        const roll = document.getElementById('roll').value;
+        const dept = document.getElementById('dept').value;
+
+        if(!name || !roll || capturedImages.length < TOTAL_FRAMES) {
+            alert('Please fill all details and complete face capture.');
+            return;
+        }
+
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span> <span>Registering...</span>';
+
+        fetch("{% url 'register_student' %}", {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: name, roll_number: roll, department: dept, images: capturedImages })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if(data.status === 'success') {
+                document.getElementById('alertBox').innerHTML = `<div class="alert alert-success bg-success bg-opacity-10 border-success border-opacity-25 fw-bold p-3 rounded-3 shadow-sm"><i class="bi bi-check-circle-fill me-2 text-success"></i> ${data.message}</div>`;
+                setTimeout(() => window.location.href="{% url 'landing_page' %}", 2000);
+            } else {
+                document.getElementById('alertBox').innerHTML = `<div class="alert alert-danger bg-danger bg-opacity-10 border-danger border-opacity-25 fw-bold p-3 rounded-3 shadow-sm"><i class="bi bi-exclamation-circle-fill me-2 text-danger"></i> ${data.message}</div>`;
+                submitBtn.disabled = false;
+                submitBtn.innerText = 'Complete Registration';
+            }
+        })
+        .catch(err => {
+            document.getElementById('alertBox').innerHTML = `<div class="alert alert-danger">Error: ${err}</div>`;
+            submitBtn.disabled = false;
+            submitBtn.innerText = 'Complete Registration';
+        });
+    });
+</script>
+{% endblock %}

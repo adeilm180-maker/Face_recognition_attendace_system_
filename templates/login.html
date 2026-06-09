@@ -1,0 +1,33 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="row justify-content-center mt-5 pt-4 animate-fade-up">
+    <div class="col-md-6 col-lg-5">
+        <div class="glass-card p-5">
+            <div class="text-center mb-4">
+                <div class="d-inline-flex justify-content-center align-items-center bg-primary bg-opacity-10 rounded-circle mb-3" style="width: 80px; height: 80px;">
+                    <i class="bi bi-person-badge text-primary" style="font-size: 2.5rem;"></i>
+                </div>
+                <h3 class="fw-bold text-dark">Admin Access</h3>
+                <p class="text-muted">Enter your credentials to continue</p>
+            </div>
+            {% if error %}
+                <div class="alert alert-danger bg-danger bg-opacity-10 border border-danger-subtle text-danger p-3 rounded-3 d-flex align-items-center gap-2">
+                    <i class="bi bi-exclamation-triangle-fill"></i> {{ error }}
+                </div>
+            {% endif %}
+            <form method="POST">
+                {% csrf_token %}
+                <div class="mb-4">
+                    <label class="form-label text-muted fw-bold small text-uppercase">Username</label>
+                    <input type="text" name="username" class="form-control form-control-lg" required autofocus placeholder="Administrator">
+                </div>
+                <div class="mb-4">
+                    <label class="form-label text-muted fw-bold small text-uppercase">Password</label>
+                    <input type="password" name="password" class="form-control form-control-lg" required placeholder="••••••••">
+                </div>
+                <button type="submit" class="btn btn-gradient btn-lg w-100 py-3 mt-2 shadow fs-5">Secure Login</button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

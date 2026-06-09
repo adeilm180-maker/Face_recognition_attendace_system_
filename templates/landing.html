@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="row align-items-center min-vh-75 mt-5 pt-lg-5 animate-fade-up">
+    <div class="col-lg-6 text-center text-lg-start mb-5 mb-lg-0">
+        <div class="badge bg-primary bg-opacity-10 text-primary px-3 py-2 rounded-pill mb-4 fw-bold border border-primary-subtle shadow-sm">
+            <i class="bi bi-stars me-1"></i> Next-Generation Security
+        </div>
+        <h1 class="display-3 fw-bold mb-4" style="line-height: 1.15; letter-spacing: -1px;">
+            Face Recognition <br>
+            <span style="background: linear-gradient(90deg, var(--primary), var(--secondary)); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">Secure Entry</span>
+        </h1>
+        <p class="lead mb-5 text-muted fs-5 pe-lg-5" style="line-height: 1.7;">
+            Prevent proxy attendance, validate campus location dynamically, and seamlessly track entry and exit times with advanced biometric authentication.
+        </p>
+        <div class="d-grid gap-3 d-sm-flex justify-content-center justify-content-lg-start">
+            <a href="{% url 'mark_attendance' %}" class="btn btn-gradient btn-lg px-5 py-3 rounded-pill fs-5 d-flex align-items-center justify-content-center gap-2 shadow">
+                <i class="bi bi-person-bounding-box"></i> Validate Entry
+            </a>
+            <a href="{% url 'register_student' %}" class="btn btn-glass btn-lg px-5 py-3 rounded-pill fs-5 d-flex align-items-center justify-content-center gap-2">
+                <i class="bi bi-person-plus"></i> Enroll Now
+            </a>
+        </div>
+    </div>
+    <div class="col-lg-6 position-relative">
+        <div class="glass-card p-5 text-center position-relative z-1 mb-4 ms-lg-5">
+            <div class="d-inline-flex justify-content-center align-items-center bg-white shadow-sm rounded-circle mb-4 pulse-border" style="width: 120px; height: 120px;">
+                <i class="bi bi-person-bounding-box" style="font-size: 3.5rem; color: var(--primary);"></i>
+            </div>
+            <h3 class="fw-bold mb-3 text-dark">Biometric Accuracy</h3>
+            <p class="text-muted fs-5 mb-0">High-precision face matching powered by OpenCV technology for instant and reliable verification.</p>
+        </div>
+        
+        <!-- Small stats card floating -->
+        <div class="glass-card p-3 position-absolute z-2 bottom-0 start-0 translate-middle-x ms-5 mb-n4 d-none d-md-flex align-items-center gap-3 shadow-lg" style="animation: fadeUp 1s cubic-bezier(0.16, 1, 0.3, 1) 0.5s both;">
+            <div class="bg-success bg-gradient rounded-circle p-2 d-flex shadow-sm">
+                <i class="bi bi-geo-alt-fill text-white"></i>
+            </div>
+            <div class="text-start">
+                <h6 class="mb-0 fw-bold">Live Geo-fencing</h6>
+                <small class="text-muted">Campus bounds verified</small>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

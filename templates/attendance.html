@@ -1,0 +1,199 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="row justify-content-center mt-4 animate-fade-up">
+    <div class="col-md-8 col-lg-7">
+        <div class="glass-card p-4 p-md-5 text-center">
+            <h3 class="fw-bold mb-2 text-dark">Secure Entry Scanner</h3>
+            <p class="text-muted mb-4 fs-5">Position your face within the frame and click verify.</p>
+            
+            <div id="alertBox"></div>
+            
+            <div class="mb-4 d-flex justify-content-center">
+                <div class="badge bg-white text-dark px-4 py-3 rounded-pill border shadow-sm d-flex align-items-center gap-2">
+                    <i class="bi bi-geo-alt-fill text-primary fs-5"></i> 
+                    <span class="fw-bold">Location:</span> 
+                    <span id="locStatus" class="fw-bold text-warning">Detecting...</span>
+                </div>
+            </div>
+            
+            <div class="position-relative d-inline-block w-100 mb-4 rounded-4 overflow-hidden shadow-lg border border-2 border-primary border-opacity-25" style="background: #000;">
+                <video id="video" width="100%" height="450" autoplay style="object-fit:cover; display: block;"></video>
+                
+                <!-- Scanner UI Overlay -->
+                <div class="position-absolute top-0 start-0 w-100 h-100 pointer-events-none d-flex justify-content-center align-items-center" style="pointer-events: none;">
+                    <div style="width: 250px; height: 250px; border: 2px dashed rgba(255,255,255,0.6); border-radius: 20px; box-shadow: 0 0 0 9999px rgba(0,0,0,0.4);"></div>
+                </div>
+                <div class="position-absolute w-100 h-100 top-0 start-0 pointer-events-none" style="pointer-events: none; overflow: hidden;">
+                    <div class="bg-primary w-100 position-absolute" style="height: 3px; box-shadow: 0 0 15px 3px var(--primary); animation: scan 3s linear infinite;"></div>
+                </div>
+            </div>
+            
+            <style>
+                @keyframes scan {
+                    0% { top: -10%; opacity: 0; }
+                    10% { opacity: 1; }
+                    90% { opacity: 1; }
+                    100% { top: 110%; opacity: 0; }
+                }
+            </style>
+            
+            <canvas id="canvas" style="display:none;"></canvas>
+            
+            <button id="markBtn" class="btn btn-gradient btn-lg px-5 py-3 fw-bold w-100 shadow rounded-4 d-flex justify-content-center align-items-center gap-2 fs-5" disabled>
+                <i class="bi bi-fingerprint fs-3"></i> 
+                <span>Scan Face & Verify</span>
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const markBtn = document.getElementById('markBtn');
+    const locStatus = document.getElementById('locStatus');
+    const alertBox = document.getElementById('alertBox');
+    let userLat = null;
+    let userLon = null;
+    let cameraReady = false;
+    let locationReady = false;
+
+    function showAlert(type, message) {
+        alertBox.innerHTML = `<div class="alert alert-${type} bg-${type} bg-opacity-10 border-${type} border-opacity-25 rounded-3 fw-bold"><i class="bi bi-${type === 'danger' ? 'exclamation-triangle' : 'check-circle'} me-2"></i>${message}</div>`;
+    }
+
+    function updateButton() {
+        if (cameraReady && locationReady) {
+            markBtn.disabled = false;
+        }
+    }
+
+    // Check for HTTPS requirement (camera needs secure context)
+    const isSecureContext = window.isSecureContext;
+    if (!isSecureContext) {
+        showAlert('danger', 'Camera requires a secure connection (HTTPS or localhost). Current connection is not secure. Please access via <strong>http://localhost:8000</strong> or <strong>http://127.0.0.1:8000</strong> instead.');
+    }
+
+    // --- Start Camera independently ---
+    function initCamera() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            showAlert('danger', 'Your browser does not support camera access. Please use a modern browser like Chrome or Firefox.');
+            return;
+        }
+
+        navigator.mediaDevices.getUserMedia({ 
+            video: { 
+                facingMode: 'user',
+                width: { ideal: 640 },
+                height: { ideal: 480 }
+            } 
+        })
+        .then(stream => { 
+            video.srcObject = stream;
+            cameraReady = true;
+            updateButton();
+        })
+        .catch(err => {
+            console.error('Camera error:', err);
+            let msg = 'Camera access failed. ';
+            if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+                msg += 'You denied camera permission. Please click the camera icon in the address bar and allow access, then refresh.';
+            } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
+                msg += 'No camera found on your device.';
+            } else if (err.name === 'NotReadableError' || err.name === 'TrackStartError') {
+                msg += 'Camera is in use by another application. Close other apps using the camera and try again.';
+            } else if (err.name === 'OverconstrainedError') {
+                msg += 'Camera constraints not supported. Retrying with basic settings...';
+                // Retry with basic constraints
+                navigator.mediaDevices.getUserMedia({ video: true })
+                    .then(stream => {
+                        video.srcObject = stream;
+                        cameraReady = true;
+                        updateButton();
+                        alertBox.innerHTML = '';
+                    })
+                    .catch(e => {
+                        showAlert('danger', 'Camera access failed even with basic settings: ' + e.message);
+                    });
+                return;
+            } else {
+                msg += err.message;
+            }
+            showAlert('danger', msg + ' <br><button class="btn btn-sm btn-outline-danger mt-2" onclick="initCamera()"><i class="bi bi-arrow-clockwise me-1"></i>Retry Camera</button>');
+        });
+    }
+
+    // --- Start geolocation independently ---
+    if ('geolocation' in navigator) {
+        navigator.geolocation.getCurrentPosition(
+            position => {
+                userLat = position.coords.latitude;
+                userLon = position.coords.longitude;
+                locStatus.innerText = 'Campus Verified';
+                locStatus.className = 'fw-bold text-success';
+                locationReady = true;
+                updateButton();
+            },
+            err => {
+                locStatus.innerText = 'Location Denied';
+                locStatus.className = 'fw-bold text-danger';
+                showAlert('danger', 'Location access is required to ensure you are on campus. Please allow location access and refresh.');
+            },
+            { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+        );
+    } else {
+        locStatus.innerText = 'Unsupported';
+        locStatus.className = 'fw-bold text-danger';
+    }
+
+    // Start camera immediately
+    initCamera();
+
+    markBtn.addEventListener('click', () => {
+        if (!userLat || !userLon) {
+            showAlert('danger', 'Location not available. Please allow location access and refresh the page.');
+            return;
+        }
+        if (!cameraReady || video.videoWidth === 0) {
+            showAlert('danger', 'Camera is not ready. Please wait or retry camera access.');
+            return;
+        }
+
+        markBtn.disabled = true;
+        markBtn.innerHTML = '<span class="spinner-border spinner-border-sm fs-4 me-2" role="status" aria-hidden="true"></span> <span>Verifying Identity...</span>';
+        
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+        const imageBase64 = canvas.toDataURL('image/jpeg');
+
+        fetch("{% url 'mark_attendance' %}", {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ 
+                image: imageBase64,
+                latitude: userLat,
+                longitude: userLon
+            })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.status === 'success') {
+                alertBox.innerHTML = `<div class="alert alert-success bg-success bg-opacity-10 border-success border-opacity-25 fs-5 p-3 fw-bold rounded-4 shadow-sm"><i class="bi bi-check2-circle fs-4 me-2 align-middle"></i><span class="align-middle">${data.message}</span></div>`;
+                setTimeout(() => window.location.reload(), 4000);
+            } else {
+                alertBox.innerHTML = `<div class="alert alert-danger bg-danger bg-opacity-10 border-danger border-opacity-25 fs-5 p-3 fw-bold rounded-4 shadow-sm"><i class="bi bi-x-circle fs-4 me-2 align-middle"></i><span class="align-middle">${data.message}</span></div>`;
+                markBtn.disabled = false;
+                markBtn.innerHTML = '<i class="bi bi-fingerprint fs-3 me-2"></i> <span>Try Again</span>';
+            }
+        })
+        .catch(err => {
+            alertBox.innerHTML = `<div class="alert alert-danger">Network error: ${err}. Please check your connection.</div>`;
+            markBtn.disabled = false;
+            markBtn.innerHTML = '<i class="bi bi-fingerprint fs-3 me-2"></i> <span>Scan Face & Verify</span>';
+        });
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,13 @@
+# Python/Django ignores
+venv/
+__pycache__/
+*.pyc
+
+# Database
+db.sqlite3
+
+# Media files (user uploads)
+media/
+
+# Environment variables
+.env
